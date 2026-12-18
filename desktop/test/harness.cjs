@@ -866,7 +866,7 @@ async function skizze(){
   const nach=await js(`document.getElementById('f-title').value`), cnt2=await js(`document.getElementById('ed-count').textContent`);
   R('Skizze: Mittelklick auf die Fläche fügt nichts ein und zeichnet nicht', vor===nach&&cnt2==='1 Strich', {vor,nach,cnt2});
   await click('button[data-action="doneEditor"]'); await sleep(500);
-  R('Skizze: gespeichert, Liste zeigt ✎', await until(`[...document.querySelectorAll('#entry-list .entry')].some(e=>e.textContent.includes('Huellen-Skizze')&&e.querySelector('.av').textContent==='✎')`,5000));
+  R('Skizze: gespeichert, Liste zeigt die Stift-Maske (sym-pen)', await until(`[...document.querySelectorAll('#entry-list .entry')].some(e=>e.textContent.includes('Huellen-Skizze')&&e.querySelector('.av').textContent===''&&e.querySelector('.av').classList.contains('sym-pen'))`,5000));
   // wieder öffnen, dann sperren: Puffer frei
   await js(`(()=>{ const e=[...document.querySelectorAll('#entry-list .entry')].find(e=>e.textContent.includes('Huellen-Skizze')); e.click(); return true; })()`); await sleep(500);
   const offen=await js(`document.getElementById('sk-canvas').width>0`); await js(`App.lock(); true`); await sleep(400);
@@ -1250,6 +1250,9 @@ async function gleichfeld(){
     const n=Number(process.env.AP_GLN||(wo==='titel'?14:30));
     const val=wo==='titel'?Array.from({length:n},(_,i)=>G+'x'+i).join('-'):Array.from({length:n},(_,i)=>'Zeile '+i+' '+G+' text').join('\n');
     await formN('Gleich-'+wo+'-'+wie+'-'+process.pid,wo==='body'?val:''); if(wo==='titel') await fill('f-title',val); await sleep(200);
+    // PRIMARY vorher leeren (seit v1.16, Querfund Sachwert-Tresor v3.12 Phase 1b Punkt 3): das select() per Skript schreibt PRIMARY nicht immer — eine fremde
+    // Auswahl (z. B. im Terminal) bliebe stehen, weg0 wäre falsch rot bzw. die Vorbedingung schwankte (Grundlauf run-14: vorb:false in [2w])
+    await clipboard.selection.clear(); await sleep(150);
     // (1) B ganz markieren (wie Fokus per Tab bzw. Strg+A im Feld)
     await js(`(()=>{ const t=${T}; ${wo==='body'?"t.style.minHeight='0'; t.style.height='120px';":''} t.scrollIntoView({block:'center'}); t.focus(); t.select(); return true; })()`); await sleep(400);
     const s0=await fsel(feld);
@@ -1479,7 +1482,7 @@ async function haltweg(){
     const vorb=cnt(geschrieben)>0&&selMitte>0&&geleert&&(!cp||gesperrt)&&evVor.md===1&&evVor.ds===0&&gehalten&&evNach.md===0&&evNach.ds===0;
     const wegText=weg==='min'?(cp?'minimiert bei Sperre „sofort“':'Fenster minimiert'):weg==='hide'?(cp?'versteckt bei Sperre „sofort“':'Fenster versteckt'):'Fensterwechsel (blur)';
     R(`#${fid} per Ziehen markiert, ${wie==='ohne'?'losgelassen, dann Fensterwechsel (Kontrolle)':'Taste gehalten, '+wegText}: danach (Wegwechsel, Frist, Entsperren) keine Passphrase in PRIMARY`,
-      vorb&&cnt(p2)===0&&cnt(p3)===0,
+      vorb&&cnt(pWeg)===0&&cnt(p2)===0&&cnt(p3)===0,   // pWeg seit v1.16 (Tresor Phase 1b Punkt 1): schon direkt nach dem Wegwechsel keine Passphrase in PRIMARY
       {vorb,stufen,mitte:{sel:selMitte,pLen:geschrieben.length,pMarker:cnt(geschrieben)},evVor,evNach,folge:wf,geleert,gesperrt,nachWeg:{len:pWeg.length,marker:cnt(pWeg)},
        nachLos:{len:p1.length,marker:cnt(p1)},nachFrist:{len:p2.length,marker:cnt(p2)},nachEntsperren:{len:p3.length,marker:cnt(p3)}});
     await clipboard.selection.clear();

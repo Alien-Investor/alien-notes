@@ -42,7 +42,7 @@ description: |
     note, opening another one and locking clear it; with a keyboard (desktop, or attached to the phone) Ctrl+Z, Ctrl+Shift+Z and
     Ctrl+Y use the same history
   - Markdown preview per note (off by default): headings, bold, italic, lists, boxes, code, rules — a small own subset, no third-party
-    renderer, no HTML, links stay plain text; a cheat sheet in the editor shows "type this → looks like this"
+    renderer, no HTML, links stay plain text; a cheat sheet in the editor shows "type this › looks like this"
   - Categories like folders (filter chips, suggestions, rename a category with all its notes), favourites, pinned notes, search across title,
     text, checklist entries and category, "insert date", an "Open" chip for checklists with unfinished entries
   - Moving from Standard Notes (since 1.1): reads a decrypted Standard Notes backup — the downloaded ZIP directly or the text file inside — and

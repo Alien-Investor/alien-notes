@@ -140,7 +140,7 @@ Schlüsselableitung schafft, und schlägt eine passende Argon2-Stufe vor.
   Strg+Umschalt+Z und Strg+Y über denselben Verlauf.
 - **Markdown-Ansicht je Notiz** (Schalter, ab Werk aus): Überschriften (`#` bis `###`), **fett**, *kursiv*, Listen, Kästchen (`- [ ]`,
   `- [x]`), Code, Trennlinien. Eigene kleine Untermenge, kein Fremd-Renderer, kein HTML, Links bleiben bewusst reiner Text — die App hat
-  ohnehin kein Netz. Ein Spickzettel im Editor zeigt „so tippen → so sieht es aus“ und fügt auf Wunsch eine Beispielnotiz ein.
+  ohnehin kein Netz. Ein Spickzettel im Editor zeigt „so tippen › so sieht es aus“ und fügt auf Wunsch eine Beispielnotiz ein.
 - **Kategorien** wie Ordner (frei eintippen, Vorschläge aus vorhandenen, Filter-Chips über der Liste, umbenennen mit allen Notizen darin),
   **Favoriten**, **angeheftete** Notizen ganz oben, Chip „Offen“ für Checklisten mit unerledigten Einträgen, Suche über Titel, Text,
   Checklisten-Einträge und Kategorie. „Datum einfügen“ setzt Datum und Uhrzeit an den Cursor.

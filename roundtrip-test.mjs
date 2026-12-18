@@ -34,9 +34,81 @@ if(process.env.RT_APP) console.log('  ⚠ RT_APP aktiv: geprüft wird '+process.
   const i=st, sec=st<0?'':L.slice(st+1,en<0?undefined:en).join('\n');
   // Seit v1.15 dieselbe Regel wie make-release.sh (Querfund Alien Pass v1.23 run-13 c-3/r2c-3): OHNE Ausnahme für Links und Kästchen, dazu {…}, ???, XX,
   // vX.Y, YYYY/JJJJ, TT.MM, <Wort> (GitHub verschluckt unbekannte Tags still) und jede ``` / ~~~ (Codeblock)
-  const ph=sec.match(/\[[^\]]{0,300}\]|\{[^}]{1,80}\}|\?\?\?|\bX{2,}\b|\bvX\.Y\b|\b(?:YYYY|JJJJ)\b|\bTT\.MM\b|<[A-Za-zÄÖÜäöü][^<>\n]{0,40}>|`{3}|~{3}/)||sec.match(/\b(TODO|TBD|FIXME)\b/i);
+  // Seit v1.16 (Querfund Sachwert-Tresor v3.12 run-12 #8 und Alien Pass v1.25 run-14 d-2/r2d-5, wortgleich Tresor v3.13; „<“ + Buchstabe seit Notes run-14 d-2 ohne
+  // Längengrenze — ein langer Platzhalter in spitzen Klammern war ein offener HTML-Tag, den GitHub still verschluckt): auch „<!--“ und ein „@“ außerhalb von
+  // `…` (zeilenweise wie sed in make-release.sh; GitHub machte @name zur Erwähnung), jede Form <! / <? / </, &# und &commat; (würden zu @), \` , jede Folge aus
+  // zwei Backticks und jeder übrige Backtick; Flag u, damit {0,1000} Zeichen zählt wie grep -P unter C.UTF-8 (run-14 g-3/i-7: bis 1000 wie die Label-Grenze von CommonMark/cmark-gfm, vorher 300 — ein längeres Label einer Linkdefinition verschluckte die Zeile)
+  const ph=sec.match(/\[[^\]]{0,1000}\]|\{[^}]{1,80}\}|\?\?\?|\bX{2,}\b|\bvX\.Y\b|\b(?:YYYY|JJJJ)\b|\bTT\.MM\b|<[A-Za-zÄÖÜäöü]|<[!?\/]|&#|\\`|`{2}|~{3}/u)||sec.match(/\b(TODO|TBD|FIXME)\b|&commat/iu)
+    ||sec.replace(/`[^`\n]*`/g,'').match(/[@`]/);
   if(ph) throw new Error(`Platzhalter oder Codeblock im CHANGELOG-Abschnitt v${vn}: ${ph[0]}`);
   console.log('  ✓ CHANGELOG v'+vn+(i<0?' (noch kein Abschnitt)':'')+' ohne Platzhalter und Codeblock, Kopf und Ende wie make-release.sh'); }
+// Git-Prüfblock wortgleich (seit v1.16, wie Alien Pass v1.25 Release-Audit run-14 nc-1 / Sachwert-Tresor v3.13): die Hülle git() und die Prüfungen git_konfig_ok (Erlaubtliste) und git_objekte_ok (git fsck,
+// alternates/grafts/shallow) stehen in make-release.sh, build-apk.sh und desktop/build-desktop.sh byte-gleich (ohne ganze Kommentarzeilen) und werden in jedem
+// Skript außerhalb ihrer Definition aufgerufen. Sonst ginge z. B. ein Desktop-Bau ohne fsck unbemerkt durch, und make-release prüft nur sich selbst. Seit run-14 d-1
+// der ganze Bereich von GIT_KONFIG_FEST bis zum Ende von git_objekte_ok (die Erlaubtliste selbst, vorher nur die Funktionskörper), git_blob in den beiden Skripten, die es
+// haben, und je Skript genau einmal die replace-Sperre (Export + leere refs/replace/). Seit run-14 g-1/g-2/g-4/g-5 auch git_blob aus release-quellen.sh (ersetzt in make-release.sh
+// die geprüfte Kopie), je Funktion genau eine Definition, kein unset/alias, Erlaubtlisten roh, replace-Sperre als ganze Zeile in fester Reihenfolge, Aufrufe nur „|| exit 1“. Seit run-14 i-1…i-5
+// Definitionen jeder Form, kein unset eines Funktionsnamens, kein Alias, Hülle einzeilig, GIT_KONFIG_* nur im Bereich.
+// Grenze: eine Textprüfung gegen Versehen, keine gegen gezielte Änderungen an allen Skripten (if false, Zeichenketten-Tricks; BUILD.md „Bewusst offen“, H1).
+// Ohne git-crypt-Schlüssel (öffentlicher Klon) sind die Skripte verschlüsselt — dann übersprungen.
+{ const {readFileSync}=await import('node:fs'); const fs=['make-release.sh','build-apk.sh','desktop/build-desktop.sh'], teile={}; let enc=0, rqEnc=false;
+  // Kommentar wie bash: nur Leerzeichen oder Tab vor dem # (run-14 g-4: \s kannte auch \f \v \r und, latin1 gelesen, 0xA0 — für bash Teil eines Worts)
+  const keinK=l=>!/^[ \t]*#/.test(l), defs=(code,n)=>(code.match(new RegExp('(?:^|[;&|({ \\t])(?:function[ \\t]+'+n+'(?![\\w-])|'+n+'[ \\t]*\\([ \\t]*\\))','gm'))||[]).length;   // jede Form, auch nach ; && { (run-14 i-1)
+  // was die Hülle außerhalb des verglichenen Bereichs aushebeln würde (run-14 g-2/g-5): unset einer Sperre oder Funktion, Alias
+  const verbot=(code,f)=>{ for(const [re,w] of [[/(?:^|[;&|({ \t])unset[ \t][^\n]*\b(?:GIT_NO_REPLACE_OBJECTS|GIT_KONFIG_FEST|GIT_KONFIG_NAMEN)\b/m,'unset einer Git-Sperre'],
+      [/(?:^|[;&|({ \t])unset[ \t]+-f\b/m,'unset -f'],[/(?:^|[;&|({ \t])unset[ \t][^;&|\n]*(?<![\w-])(?:git|git_blob|git_konfig_ok|git_objekte_ok)(?![\w-])/m,'unset einer Git-Funktion (run-14 i-2)'],
+      [/(?:^|[;&|({ \t])alias[ \t]|\bBASH_ALIASES\b/m,'Alias (run-14 i-3)'],[/\bexpand_aliases\b/,'expand_aliases']]) if(re.test(code)) throw new Error(`${w} in ${f} (Git-Prüfblock, run-14 g-2/g-5)`); };
+  const fnRaw=(L,n,f)=>{ const s=L.findIndex(l=>l.startsWith(n+'() {')); if(s<0) throw new Error(`${n}() fehlt in ${f}`); if(n==='git'){ if(!/; \}[ \t]*$/.test(L[s])) throw new Error(`git() in ${f} nicht einzeilig — verglichen wird nur diese Zeile (run-14 i-4)`); return [s,s,L[s]]; }
+    const e=L.findIndex((l,i)=>i>s&&l==='}'); if(e<0) throw new Error(`${n}() ohne Ende in ${f}`); return [s,e,L.slice(s,e+1).filter(keinK).join('\n')]; };
+  // release-quellen.sh wird in build-apk.sh und (aus dem Tag) in make-release.sh geladen, sein git_blob ersetzt dort die geprüfte Kopie (run-14 g-1)
+  let rqBlob; { const t=readFileSync('release-quellen.sh','latin1'); if(t.startsWith('\0GITCRYPT')) rqEnc=true; else { const L=t.split('\n'), code=L.filter(keinK).join('\n'); verbot(code,'release-quellen.sh');
+      for(const n of ['git','git_konfig_ok','git_objekte_ok']) if(defs(code,n)) throw new Error(`${n}() in release-quellen.sh — Hülle und Prüfungen stehen nur in den drei Skripten (run-14 g-1)`);
+      if(/GIT_KONFIG_(?:FEST|NAMEN)\+?=|GIT_NO_REPLACE_OBJECTS/.test(code)) throw new Error('release-quellen.sh setzt GIT_KONFIG_* oder GIT_NO_REPLACE_OBJECTS (run-14 g-1)');
+      if(defs(code,'git_blob')!==1) throw new Error('git_blob() in release-quellen.sh nicht genau einmal (run-14 g-1)'); rqBlob=fnRaw(L,'git_blob','release-quellen.sh')[2]; } }
+  for(const f of fs){ const t=readFileSync(f,'latin1'); if(t.startsWith('\0GITCRYPT')){ enc++; continue; }
+    const L=t.split('\n'), code=L.filter(keinK).join('\n'), fn=n=>fnRaw(L,n,f); verbot(code,f);
+    for(const n of ['git','git_konfig_ok','git_objekte_ok']) if(defs(code,n)!==1) throw new Error(`${n}() in ${f} ${defs(code,n)}× definiert (genau 1, run-14 g-5)`);
+    if(defs(code,'git_blob')>1) throw new Error(`git_blob() in ${f} mehrfach definiert (run-14 g-5)`);
+    for(const [re,n] of [[/^[ \t]*GIT_KONFIG_FEST\+?=/gm,'GIT_KONFIG_FEST='],[/^[ \t]*GIT_KONFIG_NAMEN\+?=/gm,'GIT_KONFIG_NAMEN='],[/GIT_NO_REPLACE_OBJECTS/g,'GIT_NO_REPLACE_OBJECTS']]){ const k=(code.match(re)||[]).length;
+      if(k!==1) throw new Error(`${n} ${k}× in ${f} (genau 1: im Git-Prüfblock bzw. als Export; run-14 g-2/g-5)`); }
+    const r={}, weg=new Set(); for(const n of ['git','git_konfig_ok','git_objekte_ok']){ const [s,e,b]=fn(n); r[n]=b; for(let i=s;i<=e;i++) weg.add(i); }
+    { const s=L.findIndex(l=>l.startsWith("GIT_KONFIG_FEST='")), e=fn('git_objekte_ok')[1]; if(s<0||e<s) throw new Error(`Erlaubtliste GIT_KONFIG_FEST fehlt in ${f} oder steht nach git_objekte_ok`);
+      const sN=L.findIndex((l,i)=>i>s&&i<=e&&l.startsWith("GIT_KONFIG_NAMEN='")); if(sN<0) throw new Error(`GIT_KONFIG_NAMEN fehlt im Git-Prüfblock von ${f}`);
+      // Erlaubtlisten roh vergleichen (run-14 g-4: eine #-Zeile in der Zeichenkette war für die Prüfung Kommentar, für bash ein Eintrag); Einträge ohne ' # $ ` \
+      const roh=new Set(); for(const a of [s,sN]){ let b=a; while(b<=e&&!(b===a?L[b].slice(L[b].indexOf("='")+2):L[b]).includes("'")) b++;
+        const inner=[L[a].slice(L[a].indexOf("='")+2),...L.slice(a+1,b+1)].join('\n');
+        if(b>e||!inner.endsWith("'")||/[#$'`\\]/.test(inner.slice(0,-1))) throw new Error(`Erlaubtliste ${L[a].split('=')[0]} in ${f}: Einträge ohne ' # $ \` \\ (run-14 g-4)`);
+        for(let i=a;i<=b;i++) roh.add(i); }
+      r.bereich=L.slice(s,e+1).filter((l,j)=>roh.has(s+j)||keinK(l)).join('\n');
+      { const i=L.findIndex((l,i)=>(i<s||i>e)&&keinK(l)&&/\bGIT_KONFIG_(?:FEST|NAMEN)\b/.test(l)); if(i>=0) throw new Error(`GIT_KONFIG_FEST/NAMEN außerhalb des Git-Prüfblocks in ${f} Zeile ${i+1} (run-14 i-5)`); }
+      const gb=L.findIndex(l=>l.startsWith('git_blob() {')); if(gb>=0) r.git_blob=fn('git_blob')[2];
+      // replace-Sperre als ganze Zeile samt exit 1, Reihenfolge Export < Prüfung < erster git_objekte_ok-Aufruf (run-14 g-2)
+      const isK=i=>keinK(L[i]), iEx=L.findIndex((l,i)=>isK(i)&&l==='export GIT_NO_REPLACE_OBJECTS=1'),
+        reRp=/^[ \t]*\[ -z "\$\(git (?:-C "\$REPO" )?for-each-ref --format='%\(refname\)' refs\/replace\/ 2>\/dev\/null \|\| echo fehler\)" \] \|\| \{ echo "FEHLER: replace-Refs[^"]*"(?: >&2)?; exit 1; \}[ \t]*$/,
+        z=i=>i<0?'fehlt':'Zeile '+(i+1), iRp=L.findIndex((l,i)=>isK(i)&&reRp.test(l)), nRp=L.filter((l,i)=>isK(i)&&/refs\/replace\//.test(l)).length, iOb=L.findIndex((l,i)=>isK(i)&&!weg.has(i)&&/^[ \t]*git_objekte_ok /.test(l));
+      if(iEx<0||iRp<0||nRp!==1||iOb<0||!(iEx<iRp&&iRp<iOb)) throw new Error(`replace-Sperre in ${f}: Export (${z(iEx)}), Prüfung refs/replace/ samt exit 1 (${z(iRp)}, ${nRp}× refs/replace/), erster git_objekte_ok-Aufruf (${z(iOb)}) — je genau einmal und in dieser Reihenfolge`); }
+    // Aufrufe nur in der festen Form „git_…_ok <Repo> || exit 1“ (run-14 g-2: „|| true“ blieb grün)
+    for(let i=0;i<L.length;i++) if(!weg.has(i)&&keinK(L[i])&&/\bgit_(?:konfig|objekte)_ok\b/.test(L[i])&&!/^[ \t]*git_(?:konfig|objekte)_ok (?:\.|"\$REPO")(?: >&2)? \|\| exit 1(?:[ \t]+#.*)?$/.test(L[i]))
+      throw new Error(`Aufruf in ${f} Zeile ${i+1} nicht in der festen Form „git_…_ok <Repo> || exit 1“: ${L[i].trim().slice(0,80)}`);
+    const rest=L.filter((l,i)=>!weg.has(i)&&keinK(l)).join('\n');
+    for(const n of ['git_konfig_ok','git_objekte_ok']) if(!new RegExp('^\\s*'+n+'\\s+\\S','m').test(rest)) throw new Error(`${n} wird in ${f} nicht aufgerufen`);
+    teile[f]=r; }
+  const ff=Object.keys(teile); for(const n of ['git','git_konfig_ok','git_objekte_ok','bereich']) for(const f of ff.slice(1)) if(teile[f][n]!==teile[ff[0]][n]) throw new Error(`${n==='bereich'?'Git-Prüfblock (GIT_KONFIG_FEST … git_objekte_ok)':n+'()'} in ${f} weicht von ${ff[0]} ab`);
+  { const bl=ff.filter(f=>teile[f].git_blob!==undefined).map(f=>[f,teile[f].git_blob]); if(rqBlob!==undefined) bl.push(['release-quellen.sh',rqBlob]);
+    if(!enc&&!rqEnc&&bl.length!==3) throw new Error('git_blob() in '+bl.length+' statt 3 Skripten (build-apk.sh, make-release.sh, release-quellen.sh; run-14 g-1)');
+    for(const [f,b] of bl.slice(1)) if(b!==bl[0][1]) throw new Error(`git_blob() in ${f} weicht von ${bl[0][0]} ab`); }
+  // Desktop-Quellen sind im Commit Klartext (seit v1.16, Querfund Sachwert-Tresor v3.13 Audit run-13 c-1): das Abbild wird ohne git-crypt-Schlüssel ausgecheckt — eine verschlüsselte Quelle ließ den Bau
+  // scheitern. Maßgeblich ist das letzte passende Muster mit einem filter-Attribut in .gitattributes (git-Regel); seit run-14 d-5 nur die hier auswertbaren Formen
+  // (*, x/**, /pfad, pfad/mit/schrägstrich, dateiname) — jedes andere Muster mit *, ?, [ oder \ bricht ab (vorher blieb z. B. *.js oder desktop/*.js unerkannt grün),
+  // und !filter wie -filter heißen Klartext.
+  { const db=readFileSync('desktop/build-desktop.sh','utf8'), q=(db.match(/^DESK_SRC="([^"]+)"/m)||[])[1]?.split(/\s+/).filter(Boolean)||[]; if(q.length<8) throw new Error('DESK_SRC nicht lesbar');
+    const reg=readFileSync('.gitattributes','utf8').split('\n').filter(l=>l.trim()&&!l.startsWith('#')).map(l=>l.trim().split(/\s+/));
+    for(const [m] of reg) if(m!=='*'&&/[*?[\\]/.test(m.endsWith('/**')?m.slice(0,-3):m)) throw new Error('.gitattributes: Muster '+m+' kann diese Prüfung nicht auswerten (git check-attr filter -- <Datei> nutzen und die Prüfung erweitern)');
+    const passt=(m,p)=>m==='*'||(m.endsWith('/**')?p.startsWith(m.slice(0,-2).replace(/^\//,'')):m.startsWith('/')?m.slice(1)===p:m.includes('/')?m===p:p.split('/').pop()===m);
+    const fa=r=>r.slice(1).find(a=>/^(?:filter=|[!-]filter$)/.test(a));
+    for(const p of [...q,'vendor/hash-wasm/argon2.umd.min.js']){ const r=reg.filter(r=>fa(r)&&passt(r[0],p)).pop(); if(!r||!/^[!-]filter$/.test(fa(r))) throw new Error(p+' ist git-crypt-verschlüsselt, der Desktop-Build braucht Klartext (.gitattributes)'); }
+    console.log('  ✓ Alle '+q.length+' Desktop-Quellen und vendor/ sind von git-crypt ausgenommen'); }
+  console.log('  ✓ Git-Prüfblock (git, git_konfig_ok, git_objekte_ok) in '+(enc?ff.length+' von 3 Skripten (Rest verschlüsselt)':'allen drei Skripten')+' wortgleich und aufgerufen'); }
 const a = src.indexOf('/* === VAULT-FORMAT BEGIN ==='), z = src.indexOf('/* === VAULT-FORMAT END === */');
 if(a<0||z<0) throw new Error('Sentinel nicht gefunden');
 const region = src.slice(a, z);
