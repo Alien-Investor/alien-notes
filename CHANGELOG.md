@@ -1,5 +1,43 @@
 # Changelog — Alien Notes
 
+## v1.16 — 2026-12-18
+
+Pflege-Release: Sperre, Rückfragen und Fingerabdruck-Entsperren in Randfällen, eigene Symbole, besser lesbare Schrift und eine strengere Prüfung beim Bauen.
+Die Korrekturen stammen aus internen Security-Audits der App-Familie und wurden in Alien Notes einzeln geprüft. Dateiformat und Verschlüsselung unverändert,
+keine neuen Berechtigungen. Handy und Desktop lesen dieselbe Notizen-Datei und dieselben Backups wie 1.15.
+- **Einmal die Passphrase nach dem Update (Android):** Die App erkennt einen Neustart des Handys jetzt zuerst an einer Kennung des Linux-Kernels. Ist das
+  Fingerabdruck-Entsperren aktiv, sieht sie das Update deshalb einmal als Neustart: Sie verlangt einmal die Passphrase und danach einmal den Finger; dann
+  gilt der Fingerabdruck wieder. Wer „Auch nach einem Neustart des Handys mit Fingerabdruck entsperren“ gewählt hat, merkt davon nichts.
+- **Fehlversuche:** Ein Versuch mit der Passphrase zählt jetzt schon, bevor die App den Schlüssel ableitet, nicht erst danach. Eine zwischendurch verstellte
+  Uhr kann die Wartezeit nicht mehr über 30 Sekunden hinaus verlängern.
+- **Leeres Feld:** Bleibt die Passphrase leer (Entsperren, Fingerabdruck aktivieren, PIN einrichten, Passphrase ändern, Backup zusammenführen), sagt die App
+  „Bitte die Passphrase eingeben.“; beim Entsperren zählt das nicht als Fehlversuch. Bisher leitete sie beim Entsperren auch aus einem leeren Feld einen
+  Schlüssel ab und zählte einen Fehlversuch; an den anderen Stellen meldete sie eine falsche Passphrase.
+- **Sperren:** Wurde die Uhr zurückgestellt, während die App im Hintergrund lag, sperrt sie beim Zurückkehren, außer beide Sperren sind aus („Sperren nach
+  Inaktivität: Aus“ und „Sperren im Hintergrund nach: nie“). Auf Android misst sie die Abwesenheit zusätzlich mit einer Uhr, die sich nicht verstellen lässt.
+  Verlässt du die App während des Entsperrens (am Desktop: Fenster minimiert) und kommst erst nach mehr als einer Minute zurück, sind die Notizen gesperrt,
+  bei „sofort“ schon nach jedem Wechsel; nur wenn beide Sperren aus sind, nicht. Das gilt auch für das Entsperren mit der PIN am Desktop. Nach einem
+  Zurückstellen der Uhr bei offener App verlängert Tippen die Sperre nach Inaktivität wieder; bisher konnte sie mitten im Tippen sperren.
+- **Rückfragen:** Der bestätigende Knopf (auch per Enter) und ein Tipp neben den Dialog (Abbrechen) wirken erst 0,4 Sekunden nach dem Öffnen. So kann ein
+  Doppeltipp nicht mehr versehentlich löschen. Der Knopf „Abbrechen“ und Esc wirken sofort. Im Dialog „Kategorie…“ der Mehrfachauswahl beginnt die Frist
+  neu, sobald die Liste der Kategorien zugeht. Eine gehaltene Enter-Taste bestätigt keine Rückfrage mehr, ein Doppeltipp auf „Rückgängig“ in einer Meldung
+  über der Rückfrage ebenso wenig.
+- **„Notizen auf diesem Gerät löschen“:** Lässt sich die Notizen-Datei nicht entfernen, meldet die App „Nicht gelöscht“ und lässt alles, wie es war, auch
+  Fingerabdruck, PIN und Warnungen. Bisher verwarf sie diese schon vor dem Löschen.
+- **Fingerabdruck (Android):** Wurde seit dem letzten Aktivieren ein Fingerabdruck neu registriert, der letzte gelöscht oder die Bildschirmsperre entfernt,
+  warnt die App jetzt bei jedem Start, bis du mit „Gelesen“ bestätigst oder den Fingerabdruck bewusst neu aktivierst. Das gilt auch, wenn du ihn vorher
+  deaktiviert hattest. Wird die Neu-Einrichtung nach einem Neustart unterbrochen, holt die App sie bei der nächsten Passphrase nach, und die Einstellungen
+  zeigen sie als vorgemerkt. Die Einstellungen zeigen das Entsperren auch dann als aktiv, wenn der Sensor gerade nicht bereit ist, und bieten das Deaktivieren
+  an. Sperrt die App, während du den Fingerabdruck aktivierst, erscheint der Fingerabdruck-Dialog nicht mehr über dem Sperrbildschirm.
+- **Symbole:** Stern, Kästchen, Warnzeichen, Pfeile, Stift, Kreuz und weitere Zeichen sind jetzt eigene, einfarbige Symbole. Manche ältere Geräte färbten einige der
+  bisherigen Schriftzeichen als bunte Emojis ein. Wege stehen als „Sicherung › Backup erstellen“, die Rückfragen der Skizze nennen „Rückgängig“ statt eines Pfeils.
+- **Lesbarkeit:** Graue Schrift ist in beiden Darstellungen heller, rote in der Darstellung „Soft (Marine)“, das Datum auf markierten und überfahrenen Zeilen
+  ebenso. Texte und Platzhalter in leeren Feldern erreichen jetzt in beiden Darstellungen mindestens den Kontrast 4,5 : 1, auch auf Knöpfen unter dem
+  Mauszeiger.
+- **Bauen und Veröffentlichen:** Die Prüfung der fertigen Android-App liest die APK mit einem eigenen Leser, der die Dateinamen so auswertet wie Android, und
+  weist mehrdeutige Einträge ab. Die Build- und Release-Skripte starten in einer bereinigten Umgebung, prüfen die Git-Konfiguration und nutzen für die
+  Prüfung weitere Werkzeuge mit festgehaltener Prüfsumme.
+
 ## v1.15 — 2026-11-10
 
 Pflege-Release: eigenes App-Symbol und Korrekturen aus den Sicherheitsprüfungen der Schwester-Apps Alien Pass, Alien Fitness, Ausgaben-Tracker und
